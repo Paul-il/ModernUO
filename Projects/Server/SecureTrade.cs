@@ -16,12 +16,48 @@
 using System;
 using Server.Accounting;
 using Server.Items;
+using Server.Logging;
 using Server.Network;
 
 namespace Server;
 
 public class SecureTrade
 {
+    private static readonly ILogger logger = LogFactory.GetLogger(typeof(SecureTrade));
+
+    /// <summary>
+    /// Обмен сейчас состоится: обе стороны приняли, все проверки пройдены, ни вещи, ни золото счёта ещё не перешли.
+    /// Подписчик только читает окна (журнал, статистика): вещи не двигает, Accepted не меняет. Исключение
+    /// подписчика ядро ловит и пишет в журнал сервера, обмен идёт дальше.
+    /// </summary>
+    public static event Action<SecureTrade> Completing;
+
+    /// <summary>
+    /// Обмен состоялся: вещи у получателей, окна закрыты (Valid == false). Те же правила для подписчика, что у
+    /// <see cref="Completing"/>.
+    /// </summary>
+    public static event Action<SecureTrade> Completed;
+
+    private static void Raise(Action<SecureTrade> handlers, SecureTrade trade, string name)
+    {
+        if (handlers == null)
+        {
+            return;
+        }
+
+        foreach (var handler in handlers.GetInvocationList())
+        {
+            try
+            {
+                ((Action<SecureTrade>)handler)(trade);
+            }
+            catch (Exception ex)
+            {
+                logger.Error(ex, "SecureTrade {Event} subscriber failed", name);
+            }
+        }
+    }
+
     public SecureTrade(Mobile from, Mobile to)
     {
         Valid = true;
@@ -272,6 +308,8 @@ public class SecureTrade
                 return;
             }
 
+            Raise(Completing, this, nameof(Completing));
+
             if (AccountGold.Enabled && From.Mobile.Account != null && To.Mobile.Account != null)
             {
                 HandleAccountGoldTrade();
@@ -322,6 +360,8 @@ public class SecureTrade
             }
 
             Close();
+
+            Raise(Completed, this, nameof(Completed));
         }
         else if (!From.IsDisposed && !To.IsDisposed)
         {
