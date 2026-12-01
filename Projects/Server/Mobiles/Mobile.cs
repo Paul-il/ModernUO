@@ -686,6 +686,9 @@ public partial class Mobile : IHued, IComparable<Mobile>, ISpawnable, IObjectPro
 
     public virtual bool RegenThroughPoison => GlobalRegenThroughPoison;
 
+    public virtual int HitsRegenAmount => 1;
+    public virtual TimeSpan? HitsRegenRate => null;
+
     public virtual bool CanRegenHits => Alive && (RegenThroughPoison || !Poisoned);
     public virtual bool CanRegenStam => Alive;
     public virtual bool CanRegenMana => Alive;
@@ -8121,7 +8124,7 @@ public partial class Mobile : IHued, IComparable<Mobile>, ISpawnable, IObjectPro
     {
     }
 
-    public static TimeSpan GetHitsRegenRate(Mobile m) => HitsRegenRateHandler?.Invoke(m) ?? DefaultHitsRate;
+    public static TimeSpan GetHitsRegenRate(Mobile m) => m.HitsRegenRate ?? HitsRegenRateHandler?.Invoke(m) ?? DefaultHitsRate;
 
     public static TimeSpan GetStamRegenRate(Mobile m) => StamRegenRateHandler?.Invoke(m) ?? DefaultStamRate;
 
@@ -9311,7 +9314,7 @@ public partial class Mobile : IHued, IComparable<Mobile>, ISpawnable, IObjectPro
         {
             if (m_Owner.CanRegenHits)
             {
-                m_Owner.Hits++;
+                m_Owner.Hits += m_Owner.HitsRegenAmount;
             }
 
             Delay = Interval = GetHitsRegenRate(m_Owner);
